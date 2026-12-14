@@ -6,14 +6,17 @@
 
 **Turn Comments into Insights.**
 
-A web-based social media comment analysis platform
+A modern web-based social media analytics platform
 powered by Natural Language Processing.
 
-![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-Backend-000000?style=for-the-badge&logo=flask&logoColor=white)
-![YouTube](https://img.shields.io/badge/YouTube-Data_API-FF0000?style=for-the-badge&logo=youtube&logoColor=white)
-![NLP](https://img.shields.io/badge/NLP-Text_Analytics-6366F1?style=for-the-badge)
-![Status](https://img.shields.io/badge/Status-In_Development-22C55E?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-1.1.0-6366F1?style=for-the-badge)
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-000000?style=for-the-badge&logo=flask&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
+![YouTube](https://img.shields.io/badge/YouTube_API-FF0000?style=for-the-badge&logo=youtube&logoColor=white)
+![NLP](https://img.shields.io/badge/NLP-22D3EE?style=for-the-badge)
+
+[![Live Demo](https://img.shields.io/badge/LIVE_DEMO-Visit_COMA-6366F1?style=for-the-badge&logo=vercel)](https://coma-gamma.vercel.app)
 
 </div>
 
@@ -21,82 +24,84 @@ powered by Natural Language Processing.
 
 ## Overview
 
-COMA (Comment Media Analyzer) is a web application designed
-to transform social media comments into structured and
-meaningful insights using Natural Language Processing.
+COMA (Comment Media Analyzer) is a web-based analytics
+platform designed to transform social media comments
+into structured and meaningful insights using Natural
+Language Processing (NLP).
 
 The application retrieves public YouTube comments,
-processes Indonesian text, generates word visualizations,
+processes Indonesian text, generates visualizations,
 extracts numerical text features, and provides an
-interactive dashboard for dataset exploration.
+interactive dashboard for data exploration.
 
 COMA was developed as an academic NLP project and
 personal software development portfolio.
 
+## Live Demo
+
+**Website:** https://coma-gamma.vercel.app
+
+A valid YouTube Data API v3 key is required to access
+the analytics dashboard.
+
 ## Key Features
 
-### YouTube Integration
+### Social Media Integration
 
 - YouTube Data API v3 integration
 - User-provided API key validation
-- Video information retrieval
-- Public top-level comment extraction
+- Public top-level comment collection
+- Video metadata retrieval
 - Configurable comment collection limit
 
 ### Natural Language Processing
 
 COMA implements six text preprocessing stages:
 
-1. Case Folding
-2. Noise Removal
-3. Tokenization
-4. Normalization
-5. Stopword Removal
-6. Stemming
+| Stage | Description |
+|-------|-------------|
+| Case Folding | Converts text to lowercase |
+| Noise Removal | Removes unnecessary text elements |
+| Tokenization | Splits text into individual tokens |
+| Normalization | Converts informal words into standard forms |
+| Stopword Removal | Removes less informative words |
+| Stemming | Converts words into their root forms |
 
 ### Data Visualization
 
 - Word Cloud generation
-- Word frequency chart
-- Word frequency table
+- Word frequency charts
+- Word frequency tables
 - Dataset statistics
-- Downloadable Word Cloud image
+- Downloadable Word Cloud images
 
 ### Feature Extraction
 
 - Bag of Words (BoW)
 - Term Frequency-Inverse Document Frequency (TF-IDF)
-- Feature matrices
+- Numerical feature matrices
 - Top TF-IDF word rankings
 
 ### Dataset Management
 
-- Comment exploration
-- Keyword filtering
+- Original comment exploration
+- Preprocessing result exploration
+- Keyword search
 - Minimum likes filtering
 - Comment sorting
 - Pagination
-- CSV import
-- CSV export
+- CSV import and export
 - Filtered dataset export
 
-### User Interface
+### User Experience
 
 - Modern analytics dashboard
 - Dark and Light Mode
-- Responsive layout
+- Responsive interface
 - Sidebar navigation
 - Loading indicators
-- Real-time application notifications
+- Application notifications
 - Persistent theme preferences
-
-## Supported Platforms
-
-| Platform | Status |
-|----------|--------|
-| YouTube | Available |
-| Bluesky | Planned |
-| Mastodon | Planned |
 
 ## Technology Stack
 
@@ -105,36 +110,46 @@ COMA implements six text preprocessing stages:
 | Programming Language | Python |
 | Backend Framework | Flask |
 | Frontend | HTML, CSS, JavaScript |
-| Natural Language Processing | NLTK, Sastrawi |
+| NLP | NLTK, Sastrawi |
 | Data Processing | Pandas, NumPy |
 | Feature Extraction | Scikit-learn |
 | Visualization | Matplotlib, WordCloud |
-| External API | YouTube Data API v3 |
-| Production Server | Gunicorn |
-| Deployment Target | Render |
+| API Integration | YouTube Data API v3 |
+| Encryption | Cryptography, Fernet |
+| Architecture | Stateless Serverless Backend |
+| Deployment | Vercel |
 | Version Control | Git and GitHub |
 
-## Application Workflow
+## System Architecture
 
 ```mermaid
 flowchart TD
-    A[YouTube API Connection] --> B[Comment Collection]
-    B --> C[Case Folding]
-    C --> D[Noise Removal]
-    D --> E[Tokenization]
-    E --> F[Normalization]
-    F --> G[Stopword Removal]
-    G --> H[Stemming]
-    H --> I[Processed Dataset]
-    I --> J[Word Cloud]
-    I --> K[Word Frequency]
-    I --> L[Bag of Words]
-    I --> M[TF-IDF]
-    I --> N[CSV Export]
-    J --> O[Analytics Dashboard]
-    K --> O
-    L --> O
-    M --> O
+    A[User Browser] --> B[COMA Interface]
+    B --> C[Flask API on Vercel]
+    C --> D[YouTube Data API v3]
+    D --> E[Public Comments]
+    E --> F[NLP Preprocessing]
+    F --> G[Feature Extraction]
+    F --> H[Data Visualization]
+    G --> I[JSON Analysis Response]
+    H --> I
+    I --> J[Browser Memory]
+    J --> K[Analytics Dashboard]
+    K --> L[Dataset Filtering]
+    K --> M[CSV Export]
+```
+
+## NLP Pipeline
+
+```mermaid
+flowchart LR
+    A[Raw Text] --> B[Case Folding]
+    B --> C[Noise Removal]
+    C --> D[Tokenization]
+    D --> E[Normalization]
+    E --> F[Stopword Removal]
+    F --> G[Stemming]
+    G --> H[Processed Text]
 ```
 
 ## Project Structure
@@ -145,9 +160,10 @@ COMA/
 │   ├── __init__.py
 │   ├── youtube_api.py
 │   ├── preprocessing.py
-│   ├── visualization.py
 │   ├── feature_extraction.py
-│   └── dataset.py
+│   ├── visualization.py
+│   ├── dataset.py
+│   └── session_store.py
 ├── templates/
 │   ├── index.html
 │   └── dashboard.html
@@ -156,12 +172,12 @@ COMA/
 │   │   └── style.css
 │   └── js/
 │       └── script.js
+├── nltk_data/
 ├── app.py
 ├── requirements.txt
-├── gunicorn.conf.py
-├── render.yaml
-├── build.sh
-├── .env.example
+├── vercel.json
+├── .python-version
+├── .vercelignore
 ├── .gitignore
 ├── .gitattributes
 └── README.md
@@ -171,8 +187,12 @@ COMA/
 
 ### 1. Clone the repository
 
-Clone this repository using Git and open the project
-directory in your terminal.
+```bash
+git clone https://github.com/Naufal-ahmad-assyafiq/COMA.git
+cd COMA
+```
+
+Access to the repository is required if it is private.
 
 ### 2. Create a virtual environment
 
@@ -180,13 +200,13 @@ directory in your terminal.
 python -m venv .venv
 ```
 
-Activate the environment on Windows PowerShell:
+Windows PowerShell:
 
 ```powershell
 .venv\Scripts\Activate.ps1
 ```
 
-Activate the environment on Linux or macOS:
+Linux or macOS:
 
 ```bash
 source .venv/bin/activate
@@ -198,10 +218,10 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-### 4. Download NLTK resources
+### 4. Prepare NLTK resources
 
 ```bash
-python -m nltk.downloader punkt punkt_tab
+python -m nltk.downloader -d nltk_data punkt punkt_tab
 ```
 
 ### 5. Run the application
@@ -210,7 +230,7 @@ python -m nltk.downloader punkt punkt_tab
 python app.py
 ```
 
-Open the application in your browser:
+Open:
 
 ```text
 http://127.0.0.1:5000
@@ -218,47 +238,49 @@ http://127.0.0.1:5000
 
 ## Getting Started
 
-1. Obtain a YouTube Data API v3 key from Google Cloud Console.
-2. Enable YouTube Data API v3.
+1. Obtain a YouTube Data API v3 key.
+2. Enable YouTube Data API v3 in Google Cloud Console.
 3. Restrict the API key to the required API.
 4. Open COMA.
-5. Enter your API key.
-6. Connect to YouTube.
-7. Enter a public YouTube video URL.
-8. Set the number of comments to collect.
-9. Start the analysis.
-10. Explore the results through the analytics dashboard.
+5. Enter and validate your API key.
+6. Enter a public YouTube video URL.
+7. Configure the number of comments.
+8. Start the analysis.
+9. Explore the analytics dashboard.
+10. Export the dataset or visualization.
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | /api/health | Application health |
-| GET | /api/status | Connection status |
-| POST | /api/connect | Connect API key |
-| POST | /api/disconnect | Disconnect session |
-| POST | /api/analyze | Analyze YouTube comments |
-| GET | /api/results | Retrieve analysis results |
-| GET | /api/comments | Retrieve and filter comments |
-| POST | /api/import | Import CSV dataset |
-| GET | /api/export | Export CSV dataset |
+| GET | `/api/health` | Application health check |
+| GET | `/api/status` | Connection status |
+| POST | `/api/connect` | Validate API key |
+| POST | `/api/disconnect` | Disconnect session |
+| POST | `/api/analyze` | Analyze YouTube comments |
+| POST | `/api/import` | Import CSV dataset |
+| POST | `/api/export` | Export CSV dataset |
 
 ## Security and Privacy
 
-COMA uses a session-based architecture.
+COMA uses a stateless backend architecture designed
+for serverless deployment.
 
-- API keys are supplied by individual users.
-- API keys are temporarily stored in server memory.
-- API keys are not intentionally stored in browser local storage.
-- Session cookies use HTTPOnly and SameSite settings.
-- Secure cookies are enabled in production.
-- Expired sessions are removed during subsequent requests.
-- Generated datasets are excluded from version control.
-- User-generated comments are rendered as plain text.
-- CSV exports include protection against formula injection.
+- User-provided API keys
+- Fernet-encrypted API credentials
+- HTTPOnly session cookies
+- Secure cookies in production
+- SameSite cookie protection
+- Temporary browser-memory dataset storage
+- Plain-text rendering of user-generated comments
+- CSV formula injection protection
+- Environment-based application secret key
 
-The application is intended for educational and portfolio
-purposes and has not undergone an independent security audit.
+COMA does not require an external database.
+
+The application has not undergone an independent
+security audit and is intended for educational
+and portfolio demonstrations.
 
 ## Application Limits
 
@@ -266,47 +288,61 @@ purposes and has not undergone an independent security audit.
 |---------------|-------|
 | Maximum Comments | 1,000 |
 | Maximum NLP Features | 50 |
-| Maximum Active Sessions | 2 (Production), 5 (Local) |
-| Session Inactivity Timeout | 30 minutes |
-| Maximum Request Size | 10 MB |
-| Concurrent Analysis | 1 |
+| API Session Lifetime | 30 minutes |
+| Maximum Comment Length | 3,000 characters |
+| Maximum Request Size | 4 MB |
+| Maximum Analysis Response | 4 MB |
+| Configured Execution Timeout | 300 seconds |
 
-Datasets and API connections may be lost when the server
-restarts because they are stored in memory.
+Actual processing capacity depends on dataset size,
+comment complexity, API quotas, and hosting resources.
+
+Analysis results are stored temporarily in browser
+memory and are cleared when the page is refreshed
+or closed.
 
 ## Deployment
 
-COMA is configured for deployment on Render using Gunicorn.
+COMA is deployed on Vercel using a stateless Flask
+backend.
 
-Production configuration includes:
+Deployment configuration includes:
 
-- Single Gunicorn worker
-- Threaded request handling
-- Environment-based secret key
-- Automatic dependency installation
-- NLTK resource installation
-- Health check endpoint
-- HTTPS-compatible session cookies
+- GitHub integration
+- Automatic redeployment
+- Encrypted API sessions
+- Serverless Python runtime
+- Environment variables
+- HTTPS
+- Configurable execution timeout
 
-Live deployment is pending verification.
+## Supported Platforms
+
+| Platform | Status |
+|----------|--------|
+| YouTube | Available |
+| Bluesky | Planned |
+| Mastodon | Planned |
 
 ## Roadmap
 
-- [x] YouTube API integration
-- [x] Text preprocessing pipeline
+- [x] YouTube Data API integration
+- [x] Indonesian text preprocessing
 - [x] Word Cloud generation
 - [x] Word frequency visualization
 - [x] Bag of Words
 - [x] TF-IDF
-- [x] Dataset filtering
+- [x] Dataset management
 - [x] CSV import and export
 - [x] Analytics dashboard
 - [x] Dark and Light Mode
-- [x] Production configuration
-- [ ] Public deployment
-- [ ] Production performance testing
-- [ ] Additional security hardening
+- [x] Encrypted API session
+- [x] Stateless backend architecture
+- [x] GitHub integration
+- [x] Vercel deployment
 - [ ] Interactive charts
+- [ ] Persistent analysis history
+- [ ] Additional security hardening
 - [ ] Bluesky integration
 - [ ] Mastodon integration
 
@@ -314,17 +350,25 @@ Live deployment is pending verification.
 
 COMA is an independent academic and portfolio project.
 
-The application is not affiliated with YouTube or Google.
-Users are responsible for complying with applicable API
-terms, privacy requirements, and usage limits.
+This application is not affiliated with YouTube,
+Google, or Vercel.
+
+Users are responsible for complying with applicable
+API terms, privacy requirements, and usage limits.
+
+## Author
+
+**Naufal Ahmad Assyafiq**
+
+Academic Project — Natural Language Processing
 
 ---
 
 <div align="center">
 
-**COMA — Comment Media Analyzer**
+### COMA — Comment Media Analyzer
 
-Turn Comments into Insights.
+**Turn Comments into Insights.**
 
 Built with Python, Flask, and Natural Language Processing.
 
