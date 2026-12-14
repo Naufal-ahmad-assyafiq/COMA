@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>COMA — Analytics Dashboard</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body class="dashboard-body">
+
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <a href="/dashboard" class="brand sidebar-brand">
+
+            <div class="brand-logo">
+                <i data-lucide="chart-no-axes-combined"></i>
+            </div>
+
+            <div>
+                <span class="brand-name">COMA<span>.</span></span>
+                <span class="brand-description">Comment Media Analyzer</span>
+            </div>
+
+        </a>
+
+        <div class="sidebar-content">
+
+            <div class="nav-group">
+
+                <p class="nav-label">WORKSPACE</p>
+
+                <button class="nav-item active" data-page="overview">
+                    <i data-lucide="layout-dashboard"></i>
+                    Overview
+                </button>
+
+            </div>
+
+            <div class="nav-group">
+
+                <p class="nav-label">ANALYTICS</p>
+
+                <button class="nav-item" data-page="comments">
+                    <i data-lucide="message-square"></i>
+                    Comments
+                </button>
+
+                <button class="nav-item" data-page="preprocessing">
+                    <i data-lucide="workflow"></i>
+                    Preprocessing
+                </button>
+
+                <button class="nav-item" data-page="wordcloud">
+                    <i data-lucide="cloud"></i>
+                    Word Cloud
+                </button>
+
+                <button class="nav-item" data-page="frequency">
+                    <i data-lucide="chart-bar"></i>
+                    Word Frequency
+                </button>
+
+            </div>
+
+            <div class="nav-group">
+
+                <p class="nav-label">NLP FEATURES</p>
+
+                <button class="nav-item" data-page="bow">
+                    <i data-lucide="grid-3x3"></i>
+                    Bag of Words
+                </button>
+
+                <button class="nav-item" data-page="tfidf">
+                    <i data-lucide="brain-circuit"></i>
+                    TF-IDF
+                </button>
+
+            </div>
+
+            <div class="nav-group">
+
+                <p class="nav-label">DATA MANAGEMENT</p>
+
+                <button class="nav-item" data-page="dataset">
+                    <i data-lucide="database"></i>
+                    Dataset
+                </button>
+
+                <button class="nav-item" id="import-button">
+                    <i data-lucide="upload"></i>
+                    Import CSV
+                </button>
+
+                <button class="nav-item" id="export-button">
+                    <i data-lucide="download"></i>
+                    Export CSV
+                </button>
+
+            </div>
+
+            <div class="nav-group">
+
+                <p class="nav-label">SETTINGS</p>
+
+                <button class="nav-item" data-page="settings">
+                    <i data-lucide="settings"></i>
+                    API Connection
+                </button>
+
+                <button class="nav-item danger" id="disconnect-button">
+                    <i data-lucide="log-out"></i>
+                    Disconnect
+                </button>
+
+            </div>
+
+        </div>
+
+        <div class="sidebar-footer">
+            <span class="status-dot connected"></span>
+            <span>YouTube API Connected</span>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN DASHBOARD -->
+    <div class="dashboard-main">
+
+        <header class="dashboard-header">
+
+            <div class="header-left">
+
+                <button class="icon-button mobile-menu"
+                        id="mobile-menu"
+                        aria-label="Buka menu">
+
+                    <i data-lucide="menu"></i>
+
+                </button>
+
+                <div class="breadcrumb">
+                    Workspace /
+                    <span id="breadcrumb-title">Overview</span>
+                </div>
+
+            </div>
+
+            <div class="header-actions">
+
+                <div class="connection-pill">
+                    <span class="status-dot connected"></span>
+                    YouTube Connected
+                </div>
+
+                <button class="icon-button"
+                        id="theme-toggle"
+                        aria-label="Ganti tema">
+
+                    <i data-lucide="sun"></i>
+
+                </button>
+
+                <div class="profile-avatar">C</div>
+
+            </div>
+
+        </header>
+
+
+        <main class="dashboard-content">
+
+            <div id="dashboard-alert"
+                 class="alert hidden"
+                 role="status"
+                 aria-live="polite">
+            </div>
+
+            <div id="loading-panel" class="loading-panel hidden">
+
+                <span class="spinner"></span>
+
+                <div>
+                    <strong>Memproses dataset...</strong>
+                    <p id="loading-description">
+                        Mengambil dan menganalisis komentar.
+                    </p>
+                </div>
+
+            </div>
+
+
+            <!-- OVERVIEW -->
+            <section class="dashboard-page active" id="page-overview">
+
+                <div class="page-heading">
+
+                    <div>
+                        <div class="section-eyebrow">
+                            SOCIAL MEDIA INTELLIGENCE
+                        </div>
+
+                        <h1>Analytics Overview</h1>
+
+                        <p>
+                            Ubah komentar media sosial menjadi informasi
+                            yang lebih mudah dipahami.
+                        </p>
+                    </div>
+
+                    <span class="small-badge">NLP WORKSPACE</span>
+
+                </div>
+
+
+                <div class="dashboard-card">
+
+                    <div class="panel-heading">
+                        <i data-lucide="youtube" class="youtube-icon"></i>
+                        <h2>Analisis komentar YouTube</h2>
+                    </div>
+
+                    <form id="analysis-form" class="analysis-form">
+
+                        <div class="dashboard-field url-field">
+
+                            <label for="video-url">Link video YouTube</label>
+
+                            <input class="dashboard-input"
+                                   type="text"
+                                   id="video-url"
+                                   placeholder="https://www.youtube.com/watch?v=..."
+                                   required>
+
+                        </div>
+
+                        <div class="dashboard-field">
+
+                            <label for="max-comments">Jumlah komentar</label>
+
+                            <input class="dashboard-input"
+                                   type="number"
+                                   id="max-comments"
+                                   min="1"
+                                   max="5000"
+                                   value="100"
+                                   required>
+
+                        </div>
+
+                        <button type="submit"
+                                class="primary-button analyze-button"
+                                id="analyze-button">
+
+                            <i data-lucide="scan-search"></i>
+                            Analisis Data
+
+                        </button>
+
+                    </form>
+
+                </div>
+
+
+                <!-- VIDEO INFORMATION -->
+                <div class="dashboard-card hidden" id="video-info">
+
+                    <div class="section-eyebrow">SOURCE INFORMATION</div>
+
+                    <h2 id="video-title">—</h2>
+
+                    <p class="muted" id="video-channel">—</p>
+
+                    <div class="video-metadata">
+
+                        <span>
+                            Views:
+                            <strong id="video-views">—</strong>
+                        </span>
+
+                        <span>
+                            Total komentar:
+                            <strong id="video-total-comments">—</strong>
+                        </span>
+
+                    </div>
+
+                </div>
+
+
+                <!-- STATISTICS -->
+                <div class="stats-grid">
+
+                    <article class="stat-card">
+
+                        <div class="stat-icon purple">
+                            <i data-lucide="messages-square"></i>
+                        </div>
+
+                        <p>Total Komentar</p>
+                        <h2 id="stat-comments">—</h2>
+                        <span>Komentar dalam dataset</span>
+
+                    </article>
+
+                    <article class="stat-card">
+
+                        <div class="stat-icon green">
+                            <i data-lucide="check-circle"></i>
+                        </div>
+
+                        <p>Hasil Tidak Kosong</p>
+                        <h2 id="stat-processed">—</h2>
+                        <span>Setelah preprocessing</span>
+
+                    </article>
+
+                    <article class="stat-card">
+
+                        <div class="stat-icon cyan">
+                            <i data-lucide="text"></i>
+                        </div>
+
+                        <p>Kata Unik</p>
+                        <h2 id="stat-words">—</h2>
+                        <span>Vocabulary dataset</span>
+
+                    </article>
+
+                    <article class="stat-card">
+
+                        <div class="stat-icon orange">
+                            <i data-lucide="thumbs-up"></i>
+                        </div>
+
+                        <p>Total Likes</p>
+                        <h2 id="stat-likes">—</h2>
+                        <span>Interaksi komentar</span>
+
+                    </article>
+
+                </div>
+
+
+                <div class="visualization-grid">
+
+                    <div class="dashboard-card">
+
+                        <div class="panel-heading">
+                            <i data-lucide="cloud"></i>
+                            <h2>Word Cloud</h2>
+                        </div>
+
+                        <img id="overview-wordcloud"
+                             class="visualization-image hidden"
+                             alt="Word Cloud hasil analisis">
+
+                        <div class="empty-state" id="overview-cloud-empty">
+                            <i data-lucide="cloud"></i>
+                            <p>Belum ada visualisasi.</p>
+                        </div>
+
+                    </div>
+
+                    <div class="dashboard-card">
+
+                        <div class="panel-heading">
+                            <i data-lucide="chart-bar"></i>
+                            <h2>Word Frequency</h2>
+                        </div>
+
+                        <img id="overview-frequency"
+                             class="visualization-image hidden"
+                             alt="Grafik frekuensi kata">
+
+                        <div class="empty-state" id="overview-frequency-empty">
+                            <i data-lucide="chart-column"></i>
+                            <p>Belum ada hasil analisis.</p>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- COMMENTS -->
+            <section class="dashboard-page" id="page-comments">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Comments</h1>
+                        <p>Daftar komentar asli dari sumber data.</p>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+                    <div class="table-wrapper" id="comments-table"></div>
+                    <div class="pagination" id="comments-pagination"></div>
+                </div>
+
+            </section>
+
+
+            <!-- PREPROCESSING -->
+            <section class="dashboard-page" id="page-preprocessing">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Text Preprocessing</h1>
+                        <p>Hasil enam tahapan pengolahan teks.</p>
+                    </div>
+                </div>
+
+                <div class="pipeline">
+
+                    <span>01 Case Folding</span>
+                    <span>02 Noise Removal</span>
+                    <span>03 Tokenization</span>
+                    <span>04 Normalization</span>
+                    <span>05 Stopword Removal</span>
+                    <span>06 Stemming</span>
+
+                </div>
+
+                <div class="dashboard-card">
+                    <div class="table-wrapper" id="preprocessing-table"></div>
+                    <div class="pagination" id="preprocessing-pagination"></div>
+                </div>
+
+            </section>
+
+
+            <!-- WORD CLOUD -->
+            <section class="dashboard-page" id="page-wordcloud">
+
+                <div class="page-heading">
+
+                    <div>
+                        <h1>Word Cloud</h1>
+                        <p>Visualisasi kata berdasarkan frekuensi kemunculan.</p>
+                    </div>
+
+                    <button class="dashboard-button"
+                            id="download-wordcloud"
+                            disabled>
+
+                        <i data-lucide="download"></i>
+                        Download PNG
+
+                    </button>
+
+                </div>
+
+                <div class="dashboard-card">
+
+                    <img id="full-wordcloud"
+                         class="visualization-image hidden"
+                         alt="Word Cloud">
+
+                    <div class="empty-state" id="full-cloud-empty">
+                        <i data-lucide="cloud"></i>
+                        <p>Jalankan analisis terlebih dahulu.</p>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- WORD FREQUENCY -->
+            <section class="dashboard-page" id="page-frequency">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Word Frequency</h1>
+                        <p>Frekuensi kemunculan kata dalam dataset.</p>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+
+                    <img id="full-frequency"
+                         class="visualization-image hidden"
+                         alt="Grafik frekuensi kata">
+
+                    <div class="empty-state" id="full-frequency-empty">
+                        <i data-lucide="chart-bar"></i>
+                        <p>Belum ada grafik frekuensi.</p>
+                    </div>
+
+                </div>
+
+                <div class="dashboard-card">
+                    <div class="panel-heading">
+                        <h2>Tabel Frekuensi Kata</h2>
+                    </div>
+
+                    <div class="table-wrapper" id="frequency-table"></div>
+                </div>
+
+            </section>
+
+
+            <!-- BAG OF WORDS -->
+            <section class="dashboard-page" id="page-bow">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Bag of Words</h1>
+                        <p>Representasi teks berdasarkan frekuensi kata.</p>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+
+                    <div class="panel-heading">
+                        <h2>Matriks BoW</h2>
+                        <span class="small-badge" id="bow-dimensions">—</span>
+                    </div>
+
+                    <div class="table-wrapper" id="bow-table"></div>
+
+                    <div class="pagination" id="bow-pagination"></div>
+
+                </div>
+
+            </section>
+
+
+            <!-- TF-IDF -->
+            <section class="dashboard-page" id="page-tfidf">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>TF-IDF</h1>
+                        <p>Pembobotan kata berdasarkan tingkat kepentingannya.</p>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+
+                    <div class="panel-heading">
+                        <h2>Matriks TF-IDF</h2>
+                        <span class="small-badge" id="tfidf-dimensions">—</span>
+                    </div>
+
+                    <div class="table-wrapper" id="tfidf-table"></div>
+                    <div class="pagination" id="tfidf-pagination"></div>
+
+                </div>
+
+                <div class="dashboard-card">
+
+                    <div class="panel-heading">
+                        <h2>Top 15 TF-IDF</h2>
+                    </div>
+
+                    <div class="table-wrapper" id="top-tfidf-table"></div>
+
+                </div>
+
+            </section>
+
+
+            <!-- DATASET -->
+            <section class="dashboard-page" id="page-dataset">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>Dataset Management</h1>
+                        <p>Cari, filter, dan unduh dataset komentar.</p>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+
+                    <form class="filter-form" id="filter-form">
+
+                        <div class="dashboard-field">
+
+                            <label for="filter-keyword">Kata kunci</label>
+
+                            <input class="dashboard-input"
+                                   id="filter-keyword"
+                                   placeholder="Cari komentar...">
+
+                        </div>
+
+                        <div class="dashboard-field">
+
+                            <label for="filter-column">Cari berdasarkan</label>
+
+                            <select class="dashboard-input" id="filter-column">
+
+                                <option value="original">Komentar Asli</option>
+                                <option value="final_text">Hasil Preprocessing</option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="dashboard-field">
+
+                            <label for="filter-likes">Minimum Likes</label>
+
+                            <input class="dashboard-input"
+                                   type="number"
+                                   min="0"
+                                   value="0"
+                                   id="filter-likes">
+
+                        </div>
+
+                        <div class="dashboard-field">
+
+                            <label for="filter-sort">Urutkan</label>
+
+                            <select class="dashboard-input" id="filter-sort">
+
+                                <option>Terbaru</option>
+                                <option>Terlama</option>
+                                <option>Likes Terbanyak</option>
+                                <option>Likes Tersedikit</option>
+
+                            </select>
+
+                        </div>
+
+                        <button class="primary-button"
+                                type="submit">
+                            Terapkan Filter
+                        </button>
+
+                    </form>
+
+                    <div class="dataset-actions">
+
+                        <p class="muted" id="filter-count">Belum ada dataset.</p>
+
+                        <button class="dashboard-button"
+                                id="export-filtered-button"
+                                disabled>
+
+                            <i data-lucide="download"></i>
+                            Export Hasil Filter
+
+                        </button>
+
+                    </div>
+
+                    <div class="table-wrapper" id="dataset-table"></div>
+                    <div class="pagination" id="dataset-pagination"></div>
+
+                </div>
+
+            </section>
+
+
+            <!-- SETTINGS -->
+            <section class="dashboard-page" id="page-settings">
+
+                <div class="page-heading">
+                    <div>
+                        <h1>API Connection</h1>
+                        <p>Informasi koneksi dan sesi aplikasi.</p>
+                    </div>
+                </div>
+
+                <div class="dashboard-card settings-card">
+
+                    <div class="panel-heading">
+                        <i data-lucide="shield-check"></i>
+                        <h2>Connection Settings</h2>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>Platform</span>
+                        <strong>YouTube</strong>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>Status API</span>
+                        <strong id="settings-status">Connected</strong>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>Penyimpanan API Key</span>
+                        <strong>Server Memory</strong>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>Versi aplikasi</span>
+                        <strong>1.0.0</strong>
+                    </div>
+
+                    <button class="dashboard-button danger"
+                            id="settings-disconnect">
+
+                        <i data-lucide="log-out"></i>
+                        Disconnect API
+
+                    </button>
+
+                </div>
+
+            </section>
+
+        </main>
+
+        <footer class="dashboard-footer">
+            COMA — Comment Media Analyzer · Built with Python & Flask
+        </footer>
+
+    </div>
+
+    <input type="file"
+           id="csv-file"
+           accept=".csv,text/csv"
+           hidden>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+</html>

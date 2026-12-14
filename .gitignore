@@ -1,0 +1,61 @@
+# ==========================================
+# COMA - Comment Media Analyzer
+# ==========================================
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.json
+credentials.json
+
+# Flask instance
+instance/
+
+# IDE and editor
+.vscode/
+.idea/
+
+# Generated datasets
+exports/
+uploads/
+datasets/
+
+# Generated visualizations
+static/images/wordcloud.png
+static/images/frequency_chart.png
+
+# NLTK data
+nltk_data/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+
+# Python testing cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Python build files
+build/
+dist/
+*.egg-info/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini

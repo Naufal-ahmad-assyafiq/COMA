@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+          content="COMA - Comment Media Analyzer">
+
+    <title>COMA — Connect your platform</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+
+    <header class="navbar">
+
+        <a href="/" class="brand">
+
+            <div class="brand-logo">
+                <i data-lucide="chart-no-axes-combined"></i>
+            </div>
+
+            <div>
+                <span class="brand-name">COMA<span>.</span></span>
+                <span class="brand-description">
+                    Comment Media Analyzer
+                </span>
+            </div>
+
+        </a>
+
+        <div class="navbar-actions">
+
+            <span class="version-badge">VERSION 1.0</span>
+
+            <button
+                class="icon-button"
+                id="theme-toggle"
+                type="button"
+                aria-label="Ganti tema"
+                title="Ganti tema">
+
+                <i data-lucide="sun" id="theme-icon"></i>
+
+            </button>
+
+        </div>
+
+    </header>
+
+
+    <main class="auth-layout">
+
+        <!-- Informasi aplikasi -->
+        <section class="hero-section">
+
+            <div class="hero-glow"></div>
+
+            <div class="hero-content">
+
+                <div class="eyebrow">
+                    <span class="eyebrow-dot"></span>
+                    SOCIAL MEDIA INTELLIGENCE
+                </div>
+
+                <h1>
+                    Turn Comments<br>
+                    into <span class="gradient-text">Insights.</span>
+                </h1>
+
+                <p class="hero-description">
+                    Analisis komentar media sosial dengan
+                    Natural Language Processing. Ubah ribuan
+                    komentar menjadi informasi yang lebih mudah
+                    dipahami.
+                </p>
+
+                <div class="feature-list">
+
+                    <div class="feature-item">
+
+                        <div class="feature-icon purple">
+                            <i data-lucide="workflow"></i>
+                        </div>
+
+                        <div>
+                            <h3>Text Preprocessing</h3>
+                            <p>
+                                Enam tahapan pengolahan teks
+                                secara otomatis.
+                            </p>
+                        </div>
+
+                    </div>
+
+                    <div class="feature-item">
+
+                        <div class="feature-icon cyan">
+                            <i data-lucide="cloud"></i>
+                        </div>
+
+                        <div>
+                            <h3>Word Cloud & Visualization</h3>
+                            <p>
+                                Visualisasi kata dan frekuensi
+                                komentar.
+                            </p>
+                        </div>
+
+                    </div>
+
+                    <div class="feature-item">
+
+                        <div class="feature-icon green">
+                            <i data-lucide="brain-circuit"></i>
+                        </div>
+
+                        <div>
+                            <h3>NLP Feature Extraction</h3>
+                            <p>
+                                Representasi teks menggunakan
+                                Bag of Words dan TF-IDF.
+                            </p>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="technology-list">
+
+                    <span>PYTHON</span>
+                    <span>FLASK</span>
+                    <span>NLP</span>
+                    <span>YOUTUBE API</span>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- Form koneksi API -->
+        <section class="connection-section">
+
+            <div class="connection-card">
+
+                <div class="connection-icon">
+                    <i data-lucide="plug-zap"></i>
+                </div>
+
+                <div class="card-heading">
+
+                    <h2>Connect your platform</h2>
+
+                    <p>
+                        Hubungkan API untuk mulai
+                        menganalisis komentar.
+                    </p>
+
+                </div>
+
+                <form id="connection-form" autocomplete="off">
+
+                    <div class="form-group">
+
+                        <label for="platform">
+                            Platform media sosial
+                        </label>
+
+                        <div class="select-wrapper">
+
+                            <i data-lucide="youtube"
+                               class="youtube-icon"></i>
+
+                            <select id="platform" name="platform">
+
+                                <option value="youtube">
+                                    YouTube
+                                </option>
+
+                                <option value="bluesky" disabled>
+                                    Bluesky — Coming soon
+                                </option>
+
+                                <option value="mastodon" disabled>
+                                    Mastodon — Coming soon
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <div class="label-row">
+
+                            <label for="api-key">
+                                YouTube API Key
+                            </label>
+
+                            <span class="required-label">
+                                Required
+                            </span>
+
+                        </div>
+
+                        <div class="input-wrapper">
+
+                            <i data-lucide="key-round"
+                               class="input-icon"></i>
+
+                            <input
+                                type="password"
+                                id="api-key"
+                                name="api_key"
+                                placeholder="Masukkan API Key kamu"
+                                maxlength="256"
+                                autocomplete="off"
+                                spellcheck="false"
+                                required>
+
+                            <button
+                                type="button"
+                                id="toggle-password"
+                                class="password-toggle"
+                                aria-label="Tampilkan API Key">
+
+                                <i data-lucide="eye"></i>
+
+                            </button>
+
+                        </div>
+
+                        <p class="input-hint">
+                            Gunakan API Key dari Google Cloud Console.
+                        </p>
+
+                    </div>
+
+                    <div
+                        id="connection-alert"
+                        class="alert hidden"
+                        role="status"
+                        aria-live="polite">
+                    </div>
+
+                    <button
+                        class="primary-button"
+                        id="connect-button"
+                        type="submit">
+
+                        <span id="button-text">
+                            Validasi & Hubungkan
+                        </span>
+
+                        <i data-lucide="arrow-right"
+                           id="button-icon"></i>
+
+                        <span id="loading-spinner"
+                              class="spinner hidden"></span>
+
+                    </button>
+
+                </form>
+
+
+                <div class="connection-divider">
+
+                    <span></span>
+                    <p>Belum memiliki API Key?</p>
+                    <span></span>
+
+                </div>
+
+                <a
+                    href="https://console.cloud.google.com/apis/credentials"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="secondary-button">
+
+                    <i data-lucide="external-link"></i>
+
+                    Buat API Key di Google Cloud
+
+                </a>
+
+                <div class="security-note">
+
+                    <i data-lucide="shield-check"></i>
+
+                    <p>
+                        API Key hanya digunakan untuk mengakses
+                        layanan YouTube dan disimpan sementara
+                        di memori server.
+                    </p>
+
+                </div>
+
+            </div>
+
+            <div class="connection-status">
+
+                <span class="status-dot" id="status-dot"></span>
+
+                <span id="connection-status-text">
+                    Menunggu koneksi API
+                </span>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <footer class="footer">
+
+        <div>
+            © 2026 COMA — Comment Media Analyzer
+        </div>
+
+        <div class="footer-right">
+            <span>Built with Python & Flask</span>
+            <span class="footer-dot"></span>
+            <span>Naufal Ahmad Assyafiq</span>
+        </div>
+
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}">
+    </script>
+
+</body>
+
+</html>

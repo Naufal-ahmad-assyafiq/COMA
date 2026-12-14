@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: coma-analyzer
+    runtime: python
+    plan: free
+
+    buildCommand: bash build.sh
+    startCommand: gunicorn -c gunicorn.conf.py app:app
+
+    healthCheckPath: /api/health
+
+    autoDeploy: true
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+
+      - key: COMA_ENV
+        value: production
+
+      - key: COMA_SECRET_KEY
+        generateValue: true
+
+      - key: MPLBACKEND
+        value: Agg
+
+      - key: NLTK_DATA
+        value: /opt/render/project/src/nltk_data
+
+      - key: OMP_NUM_THREADS
+        value: "1"
+
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+
+      - key: MKL_NUM_THREADS
+        value: "1"
+
+      - key: NUMEXPR_NUM_THREADS
+        value: "1"
+
+      - key: PYTHONUNBUFFERED
+        value: "1"
