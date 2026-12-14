@@ -829,29 +829,35 @@ if (document.body.classList.contains("dashboard-body")) {
     // LOAD ANALYSIS RESULTS
     // =====================================
 
-    async function loadResults() {
+    async function loadResults(result) {
 
-        const result = await apiRequest("/api/results");
+    analysisData = result.analysis;
 
-        analysisData = result.analysis;
+    if (!analysisData) {
 
-        renderStatistics(analysisData);
-        renderVisualizations(analysisData);
-
-        renderMatrix("bow");
-        renderMatrix("tfidf");
-
-        $("export-button").disabled = false;
-        $("export-filtered-button").disabled = false;
-
-        if (
-            ["comments", "preprocessing", "dataset"]
-                .includes(currentPage)
-        ) {
-
-            await loadComments(currentPage, 1);
-        }
+        throw new Error("Hasil analisis tidak tersedia.");
     }
+
+    renderStatistics(analysisData);
+
+    renderVisualizations(analysisData);
+
+    renderMatrix("bow");
+
+    renderMatrix("tfidf");
+
+    $("export-button").disabled = false;
+
+    $("export-filtered-button").disabled = false;
+
+    if (
+        ["comments", "preprocessing", "dataset"]
+            .includes(currentPage)
+    ) {
+
+        await loadComments(currentPage, 1);
+    }
+}
 
 
     // =====================================
@@ -900,7 +906,7 @@ if (document.body.classList.contains("dashboard-body")) {
 
         try {
 
-            await apiRequest("/api/analyze", {
+            const result = await apiRequest("/api/analyze", {
 
                 method: "POST",
 
@@ -914,7 +920,7 @@ if (document.body.classList.contains("dashboard-body")) {
                 })
             });
 
-            await loadResults();
+            await loadResults(result);
 
             notify("Analisis komentar berhasil diselesaikan.");
 
@@ -935,114 +941,168 @@ if (document.body.classList.contains("dashboard-body")) {
 
     async function loadComments(type, page = 1) {
 
-        const container = $(`${type}-table`);
+    const container = $(`${type}-table`);
 
-        if (!analysisData) {
+    if (!analysisData) {
 
-            renderEmpty(
-                container,
-                "Jalankan analisis komentar terlebih dahulu."
+        renderEmpty(
+            container,
+            "Jalankan analisis komentar terlebih dahulu."
+        );
+
+        $(`${type}-pagination`).replaceChildren();
+
+        return;
+    }
+
+    let comments = [...analysisData.comments];
+
+    if (type === "dataset") {
+
+        const keyword = activeFilters.keyword.toLowerCase();
+
+        comments = comments.filter(comment => {
+
+            const text = String(
+                comment[activeFilters.search_column] ?? ""
+            ).toLowerCase();
+
+            return (
+                text.includes(keyword)
+                && Number(comment.likes || 0)
+                    >= activeFilters.min_likes
             );
-
-            return;
-        }
-
-        const filters = type === "dataset"
-            ? activeFilters
-            : {
-                keyword: "",
-                search_column: "original",
-                min_likes: 0,
-                sort_by: "Terbaru"
-            };
-
-        const params = new URLSearchParams({
-            ...filters,
-            page: page,
-            per_page: 20
         });
 
-        try {
+        if (activeFilters.sort_by === "Likes Terbanyak") {
 
-            const result = await apiRequest(
-                `/api/comments?${params.toString()}`
+            comments.sort(
+                (a, b) => Number(b.likes) - Number(a.likes)
             );
 
-            let headers;
-            let rows;
+        } else if (
+            activeFilters.sort_by === "Likes Tersedikit"
+        ) {
 
-            if (type === "preprocessing") {
-
-                headers = [
-                    "Komentar Asli",
-                    "Case Folding",
-                    "Noise Removal",
-                    "Tokenization",
-                    "Normalization",
-                    "Stopword Removal",
-                    "Stemming",
-                    "Hasil Akhir"
-                ];
-
-                rows = result.comments.map(comment => [
-                    comment.original,
-                    comment.case_folding,
-                    comment.noise_removal,
-                    comment.tokenization,
-                    comment.normalization,
-                    comment.stopword_removal,
-                    comment.stemming,
-                    comment.final_text
-                ]);
-
-            } else if (type === "dataset") {
-
-                headers = [
-                    "Komentar Asli",
-                    "Hasil Preprocessing",
-                    "Likes",
-                    "Waktu Publikasi"
-                ];
-
-                rows = result.comments.map(comment => [
-                    comment.original,
-                    comment.final_text,
-                    comment.likes,
-                    comment.published_at
-                ]);
-
-                $("filter-count").textContent =
-                    `${result.total} komentar ditemukan`;
-
-            } else {
-
-                headers = [
-                    "Komentar",
-                    "Likes",
-                    "Waktu Publikasi"
-                ];
-
-                rows = result.comments.map(comment => [
-                    comment.original,
-                    comment.likes,
-                    comment.published_at
-                ]);
-            }
-
-            renderTable(container, headers, rows);
-
-            renderPagination(
-                $(`${type}-pagination`),
-                result.page,
-                result.total_pages,
-                nextPage => loadComments(type, nextPage)
+            comments.sort(
+                (a, b) => Number(a.likes) - Number(b.likes)
             );
 
-        } catch (error) {
+        } else if (activeFilters.sort_by === "Terlama") {
 
-            renderEmpty(container, error.message);
+            comments.sort(
+                (a, b) => String(a.published_at)
+                    .localeCompare(String(b.published_at))
+            );
+
+        } else {
+
+            comments.sort(
+                (a, b) => String(b.published_at)
+                    .localeCompare(String(a.published_at))
+            );
         }
+
+        $("filter-count").textContent =
+            `${comments.length} komentar ditemukan`;
     }
+
+    const perPage = 20;
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(comments.length / perPage)
+    );
+
+    page = Math.max(1, Math.min(page, totalPages));
+
+    const paginated = comments.slice(
+        (page - 1) * perPage,
+        page * perPage
+    );
+
+    let headers;
+    let rows;
+
+    if (type === "preprocessing") {
+
+        headers = [
+            "Komentar Asli",
+            "Case Folding",
+            "Noise Removal",
+            "Tokenization",
+            "Normalization",
+            "Stopword Removal",
+            "Stemming",
+            "Hasil Akhir"
+        ];
+
+        rows = paginated.map(comment => [
+
+            comment.original,
+
+            comment.case_folding,
+
+            comment.noise_removal,
+
+            comment.tokenization,
+
+            comment.normalization,
+
+            comment.stopword_removal,
+
+            comment.stemming,
+
+            comment.final_text
+        ]);
+
+    } else if (type === "dataset") {
+
+        headers = [
+            "Komentar Asli",
+            "Hasil Preprocessing",
+            "Likes",
+            "Waktu Publikasi"
+        ];
+
+        rows = paginated.map(comment => [
+
+            comment.original,
+
+            comment.final_text,
+
+            comment.likes,
+
+            comment.published_at
+        ]);
+
+    } else {
+
+        headers = [
+            "Komentar",
+            "Likes",
+            "Waktu Publikasi"
+        ];
+
+        rows = paginated.map(comment => [
+
+            comment.original,
+
+            comment.likes,
+
+            comment.published_at
+        ]);
+    }
+
+    renderTable(container, headers, rows);
+
+    renderPagination(
+        $(`${type}-pagination`),
+        page,
+        totalPages,
+        nextPage => loadComments(type, nextPage)
+    );
+}
 
 
     // =====================================
@@ -1094,36 +1154,141 @@ if (document.body.classList.contains("dashboard-body")) {
     // EXPORT CSV
     // =====================================
 
-    $("export-button").addEventListener("click", () => {
+    
 
-        if (!analysisData || busy) {
+async function downloadCSV(filtered = false) {
 
-            notify("Belum ada dataset untuk diunduh.", "error");
+    if (!analysisData || busy) {
+
+        notify("Belum ada dataset untuk diunduh.", "error");
+
+        return;
+    }
+
+    let comments = [...analysisData.comments];
+
+    if (filtered) {
+
+        const keyword = activeFilters.keyword.toLowerCase();
+
+        comments = comments.filter(comment => {
+
+            const text = String(
+                comment[activeFilters.search_column] ?? ""
+            ).toLowerCase();
+
+            return (
+                text.includes(keyword)
+                && Number(comment.likes || 0)
+                    >= activeFilters.min_likes
+            );
+        });
+
+        if (activeFilters.sort_by === "Likes Terbanyak") {
+
+            comments.sort(
+                (a, b) => Number(b.likes) - Number(a.likes)
+            );
+
+        } else if (
+            activeFilters.sort_by === "Likes Tersedikit"
+        ) {
+
+            comments.sort(
+                (a, b) => Number(a.likes) - Number(b.likes)
+            );
+
+        } else if (activeFilters.sort_by === "Terlama") {
+
+            comments.sort(
+                (a, b) => String(a.published_at)
+                    .localeCompare(String(b.published_at))
+            );
+
+        } else {
+
+            comments.sort(
+                (a, b) => String(b.published_at)
+                    .localeCompare(String(a.published_at))
+            );
+        }
+    }
+
+    if (!comments.length) {
+
+        notify("Tidak ada komentar untuk diunduh.", "error");
+
+        return;
+    }
+
+    try {
+
+        const response = await fetch("/api/export", {
+
+            method: "POST",
+
+            credentials: "same-origin",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                comments: comments,
+                filtered: filtered
+            })
+        });
+
+        if (response.status === 401) {
+
+            window.location.assign("/");
 
             return;
         }
 
-        window.location.assign("/api/export");
-    });
+        if (!response.ok) {
+
+            const result = await response.json();
+
+            throw new Error(result.message || "Export gagal.");
+        }
+
+        const blob = await response.blob();
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+
+        link.download = filtered
+            ? "COMA_filtered_comments.csv"
+            : "COMA_comments.csv";
+
+        link.click();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    } catch (error) {
+
+        notify(error.message, "error");
+    }
+}
 
 
-    $("export-filtered-button").addEventListener("click", () => {
+$("export-button").addEventListener("click", () => {
 
-        if (!analysisData || busy) return;
-
-        const params = new URLSearchParams(activeFilters);
-
-        window.location.assign(
-            `/api/export?${params.toString()}`
-        );
-    });
+    downloadCSV(false);
+});
 
 
-    // =====================================
-    // IMPORT CSV
-    // =====================================
+$("export-filtered-button").addEventListener("click", () => {
 
-    $("import-button").addEventListener("click", () => {
+    downloadCSV(true);
+});
+
+
+$("import-button").addEventListener("click", () => {
 
         if (!busy) {
 
@@ -1147,9 +1312,9 @@ if (document.body.classList.contains("dashboard-body")) {
             return;
         }
 
-        if (file.size > 10 * 1024 * 1024) {
+        if (file.size > 4 * 1024 * 1024) {
 
-            notify("Ukuran file melebihi 10 MB.", "error");
+            notify("Ukuran file melebihi 4 MB.", "error");
 
             event.target.value = "";
 
@@ -1166,12 +1331,12 @@ if (document.body.classList.contains("dashboard-body")) {
 
         try {
 
-            await apiRequest("/api/import", {
+            const result = await apiRequest("/api/import", {
                 method: "POST",
                 body: formData
             });
 
-            await loadResults();
+            await loadResults(result);
 
             openPage("overview");
 
@@ -1273,10 +1438,7 @@ if (document.body.classList.contains("dashboard-body")) {
 
             $("settings-status").textContent = "Connected";
 
-            if (status.has_dataset) {
-
-                await loadResults();
-            }
+            
 
         } catch (error) {
 

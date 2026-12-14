@@ -1,0 +1,13 @@
+.venv/
+.git/
+.vscode/
+exports/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.bak
+test_*.py
+update_vercel.py
+render.yaml
+gunicorn.conf.py
+build.sh

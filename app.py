@@ -1,7 +1,16 @@
 import os
+import nltk
+
+nltk.data.path.insert(
+    0,
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "nltk_data"
+    )
+)
 import secrets
-import time
-import threading
+import io
+import re
 
 import pandas as pd
 
@@ -17,8 +26,12 @@ from flask import (
 )
 
 from werkzeug.middleware.proxy_fix import ProxyFix
-
 from googleapiclient.errors import HttpError
+
+from services.session_store import (
+    encrypt_api_key,
+    decrypt_api_key
+)
 
 from services.youtube_api import (
     validate_api_key,
@@ -40,7 +53,6 @@ from services.feature_extraction import (
 )
 
 from services.dataset import (
-    filter_comments,
     get_dataset_statistics,
     export_csv,
     import_csv
@@ -53,13 +65,16 @@ from services.dataset import (
 
 app = Flask(__name__)
 
-IS_PRODUCTION = os.getenv("COMA_ENV") == "production"
+IS_PRODUCTION = (
+    os.getenv("COMA_ENV") == "production"
+    or os.getenv("VERCEL") == "1"
+)
 
 SECRET_KEY = os.getenv("COMA_SECRET_KEY")
 
 if IS_PRODUCTION and not SECRET_KEY:
     raise RuntimeError(
-        "COMA_SECRET_KEY wajib tersedia pada production."
+        "COMA_SECRET_KEY belum dikonfigurasi."
     )
 
 app.config.update(
@@ -67,79 +82,39 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=IS_PRODUCTION,
     SESSION_COOKIE_SAMESITE="Strict",
-    MAX_CONTENT_LENGTH=10 * 1024 * 1024
+    MAX_CONTENT_LENGTH=4 * 1024 * 1024
 )
 
 if IS_PRODUCTION:
+
     app.wsgi_app = ProxyFix(
         app.wsgi_app,
         x_proto=1
     )
 
-connections = {}
-
-connection_lock = threading.RLock()
-analysis_lock = threading.Lock()
-
-SESSION_TIMEOUT = 1800
 MAX_COMMENTS = 1000
-MAX_SESSIONS = 2 if IS_PRODUCTION else 5
 MAX_FEATURES = 50
+MAX_TEXT_LENGTH = 3000
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 
 
 # ==========================================
 # SESSION MANAGEMENT
 # ==========================================
 
-def get_connection():
+def get_api_key():
 
-    session_id = session.get("session_id")
+    encrypted_key = session.get("encrypted_api_key")
 
-    if not session_id:
+    api_key = decrypt_api_key(encrypted_key)
+
+    if not api_key:
+
+        session.clear()
+
         return None
 
-    with connection_lock:
-
-        connection = connections.get(session_id)
-
-        if not connection:
-            session.clear()
-            return None
-
-        if (
-            time.time() - connection["last_activity"]
-            > SESSION_TIMEOUT
-            and not connection.get("processing")
-        ):
-
-            connections.pop(session_id, None)
-            session.clear()
-
-            return None
-
-        connection["last_activity"] = time.time()
-
-        return connection
-
-
-def cleanup_connections():
-
-    current_time = time.time()
-
-    with connection_lock:
-
-        expired = [
-            session_id
-            for session_id, connection in connections.items()
-            if (
-                current_time - connection["last_activity"]
-                > SESSION_TIMEOUT
-                and not connection.get("processing")
-            )
-        ]
-
-        for session_id in expired:
-            connections.pop(session_id, None)
+    return api_key
 
 
 def error_response(message, status=400):
@@ -165,14 +140,8 @@ def unauthorized():
 @app.before_request
 def protect_requests():
 
-    if not request.path.startswith("/static/"):
-        cleanup_connections()
-
     if request.method in {
-        "POST",
-        "PUT",
-        "DELETE",
-        "PATCH"
+        "POST", "PUT", "PATCH", "DELETE"
     }:
 
         origin = request.headers.get("Origin")
@@ -205,13 +174,8 @@ def security_headers(response):
         "camera=(), microphone=(), geolocation=()"
     )
 
-    if IS_PRODUCTION:
-
-        response.headers["Strict-Transport-Security"] = (
-            "max-age=31536000"
-        )
-
     if not request.path.startswith("/static/"):
+
         response.headers["Cache-Control"] = "no-store"
 
     return response
@@ -224,8 +188,11 @@ def security_headers(response):
 @app.route("/")
 def index():
 
-    if get_connection():
-        return redirect(url_for("dashboard"))
+    if get_api_key():
+
+        return redirect(
+            url_for("dashboard")
+        )
 
     return render_template("index.html")
 
@@ -233,14 +200,15 @@ def index():
 @app.route("/dashboard")
 def dashboard():
 
-    connection = get_connection()
+    if not get_api_key():
 
-    if not connection:
-        return redirect(url_for("index"))
+        return redirect(
+            url_for("index")
+        )
 
     return render_template(
         "dashboard.html",
-        platform=connection["platform"],
+        platform="youtube",
         max_comments=MAX_COMMENTS
     )
 
@@ -252,111 +220,60 @@ def dashboard():
 @app.route("/api/connect", methods=["POST"])
 def connect():
 
-    cleanup_connections()
-
     data = request.get_json(silent=True) or {}
 
     if not isinstance(data, dict):
-        return error_response("Format request tidak valid.")
+
+        return error_response(
+            "Format request tidak valid."
+        )
 
     platform = data.get("platform", "youtube")
 
     api_key = data.get("api_key", "")
 
+    if platform != "youtube":
+
+        return error_response(
+            "Platform belum tersedia."
+        )
+
     if not isinstance(api_key, str):
-        return error_response("Format API Key tidak valid.")
+
+        return error_response(
+            "Format API Key tidak valid."
+        )
 
     api_key = api_key.strip()
 
-    if platform != "youtube":
-        return error_response("Platform belum tersedia.")
+    if not api_key or len(api_key) > 256:
 
-    if not api_key:
-        return error_response("API Key tidak boleh kosong.")
-
-    if len(api_key) > 256:
-        return error_response("Format API Key tidak valid.")
-
-    with connection_lock:
-
-        old_session_id = session.get("session_id")
-
-        old_connection = connections.get(old_session_id)
-
-        if old_connection and old_connection.get("processing"):
-
-            return error_response(
-                "Analisis sedang berjalan.",
-                409
-            )
-
-        if (
-            len(connections) >= MAX_SESSIONS
-            and old_session_id not in connections
-        ):
-
-            return error_response(
-                "Kapasitas sesi COMA sedang penuh.",
-                503
-            )
+        return error_response(
+            "API Key tidak valid."
+        )
 
     result = validate_api_key(api_key)
 
     if not result["success"]:
-        return error_response(result["message"])
 
-    with connection_lock:
+        return error_response(
+            result["message"]
+        )
 
-        old_session_id = session.get("session_id")
+    session.clear()
 
-        old_connection = connections.get(old_session_id)
+    session["encrypted_api_key"] = encrypt_api_key(
+        api_key
+    )
 
-        if old_connection and old_connection.get("processing"):
-
-            return error_response(
-                "Analisis sedang berjalan.",
-                409
-            )
-
-        if (
-            len(connections) >= MAX_SESSIONS
-            and old_session_id not in connections
-        ):
-
-            return error_response(
-                "Kapasitas sesi COMA sedang penuh.",
-                503
-            )
-
-        if old_session_id:
-            connections.pop(old_session_id, None)
-
-        session.clear()
-
-        session_id = secrets.token_urlsafe(32)
-
-        connections[session_id] = {
-
-            "platform": platform,
-
-            "api_key": api_key,
-
-            "connected_at": time.time(),
-
-            "last_activity": time.time(),
-
-            "processing": False,
-
-            "dataset": None,
-
-            "analysis": None
-        }
-
-        session["session_id"] = session_id
+    session["platform"] = "youtube"
 
     return jsonify({
+
         "success": True,
+
         "message": "YouTube API berhasil terhubung.",
+
         "redirect": url_for("dashboard")
     })
 
@@ -364,95 +281,44 @@ def connect():
 @app.route("/api/status")
 def connection_status():
 
-    connection = get_connection()
+    connected = bool(get_api_key())
 
-    if not connection:
+    return jsonify({
 
-        return jsonify({
-            "connected": False,
-            "platform": None,
-            "message": "API belum terhubung."
-        })
+        "connected": connected,
 
-    with connection_lock:
+        "platform": "youtube" if connected else None,
 
-        return jsonify({
-            "connected": True,
-            "platform": connection["platform"],
-            "has_dataset": connection["dataset"] is not None,
-            "processing": connection["processing"],
-            "max_comments": MAX_COMMENTS,
-            "message": "YouTube API terhubung."
-        })
+        "has_dataset": False,
+
+        "max_comments": MAX_COMMENTS,
+
+        "message": (
+            "YouTube API terhubung."
+            if connected
+            else "API belum terhubung."
+        )
+    })
 
 
 @app.route("/api/disconnect", methods=["POST"])
 def disconnect():
 
-    session_id = session.get("session_id")
-
-    with connection_lock:
-
-        connection = connections.get(session_id)
-
-        if connection and connection.get("processing"):
-
-            return error_response(
-                "Analisis sedang berjalan.",
-                409
-            )
-
-        if session_id:
-            connections.pop(session_id, None)
-
-        session.clear()
+    session.clear()
 
     return jsonify({
+
         "success": True,
+
         "message": "Koneksi API berhasil diputus.",
+
         "redirect": url_for("index")
     })
 
 
 # ==========================================
-# ANALYSIS MANAGEMENT
+# DATA CONVERSION
 # ==========================================
-
-def start_processing(connection):
-
-    if not analysis_lock.acquire(blocking=False):
-        return False
-
-    with connection_lock:
-
-        connection["processing"] = True
-
-        connection["last_activity"] = time.time()
-
-    return True
-
-
-def finish_processing(connection):
-
-    with connection_lock:
-
-        connection["processing"] = False
-
-        connection["last_activity"] = time.time()
-
-    analysis_lock.release()
-
-
-def save_analysis(connection, df, analysis):
-
-    with connection_lock:
-
-        connection["dataset"] = df
-
-        connection["analysis"] = analysis
-
-        connection["last_activity"] = time.time()
-
 
 def dataframe_records(df):
 
@@ -473,16 +339,47 @@ def matrix_to_json(df):
     }
 
 
+def prepare_comments(comments):
+
+    if not comments:
+
+        raise ValueError(
+            "Tidak ada komentar untuk dianalisis."
+        )
+
+    if len(comments) > MAX_COMMENTS:
+
+        raise ValueError(
+            f"Dataset maksimal {MAX_COMMENTS} komentar."
+        )
+
+    prepared = []
+
+    for comment in comments:
+
+        prepared.append({
+
+            "comment": str(
+                comment.get("comment", "")
+            )[:MAX_TEXT_LENGTH],
+
+            "likes": comment.get("likes", 0),
+
+            "published_at": str(
+                comment.get("published_at", "")
+            )
+        })
+
+    return prepared
+
+
 # ==========================================
-# DATA PROCESSING
+# NLP ANALYSIS
 # ==========================================
 
 def process_analysis(comments, video_info):
 
-    if not comments:
-        raise ValueError(
-            "Tidak ada komentar untuk dianalisis."
-        )
+    comments = prepare_comments(comments)
 
     df = preprocess_comments(comments)
 
@@ -500,9 +397,8 @@ def process_analysis(comments, video_info):
     )
 
     valid_features = any(
-        len(word) >= 2
+        re.search(r"(?u)\b\w\w+\b", text)
         for text in texts
-        for word in text.split()
     )
 
     if valid_features:
@@ -541,7 +437,7 @@ def process_analysis(comments, video_info):
             columns=["word", "score"]
         )
 
-    analysis = {
+    return {
 
         "video_info": video_info,
 
@@ -561,10 +457,34 @@ def process_analysis(comments, video_info):
 
         "top_tfidf": dataframe_records(
             top_tfidf.round(4)
-        )
+        ),
+
+        "comments": dataframe_records(df)
     }
 
-    return df, analysis
+
+def analysis_response(analysis, message):
+
+    response = jsonify({
+
+        "success": True,
+
+        "message": message,
+
+        "analysis": analysis
+    })
+
+    if len(response.get_data()) > MAX_RESPONSE_BYTES:
+
+        return error_response(
+
+            "Hasil analisis terlalu besar untuk hosting. "
+            "Kurangi jumlah komentar dan coba kembali.",
+
+            413
+        )
+
+    return response
 
 
 # ==========================================
@@ -574,37 +494,41 @@ def process_analysis(comments, video_info):
 @app.route("/api/analyze", methods=["POST"])
 def analyze():
 
-    connection = get_connection()
+    api_key = get_api_key()
 
-    if not connection:
+    if not api_key:
+
         return unauthorized()
 
     data = request.get_json(silent=True) or {}
 
     if not isinstance(data, dict):
-        return error_response("Format request tidak valid.")
+
+        return error_response(
+            "Format request tidak valid."
+        )
 
     video_url = data.get("video_url", "")
 
     if not isinstance(video_url, str):
-        return error_response("Format link tidak valid.")
+
+        return error_response(
+            "Format link tidak valid."
+        )
 
     video_url = video_url.strip()
 
-    if not video_url:
-        return error_response("Link video tidak boleh kosong.")
+    if not video_url or len(video_url) > 2048:
 
-    if len(video_url) > 2048:
-        return error_response("Link video terlalu panjang.")
+        return error_response(
+            "Link video tidak valid."
+        )
 
     try:
 
-        raw_count = data.get("max_comments", 100)
-
-        if isinstance(raw_count, bool):
-            raise ValueError
-
-        max_comments = int(str(raw_count))
+        max_comments = int(
+            str(data.get("max_comments", 100))
+        )
 
     except (ValueError, TypeError):
 
@@ -618,49 +542,30 @@ def analyze():
             f"Jumlah komentar harus antara 1 dan {MAX_COMMENTS}."
         )
 
-    if not start_processing(connection):
-
-        return error_response(
-            "Analisis lain sedang berjalan. Coba kembali.",
-            429
-        )
-
     try:
 
         result = fetch_comments(
 
-            connection["api_key"],
+            api_key,
 
             video_url,
 
             max_comments
         )
 
-        df, analysis = process_analysis(
+        analysis = process_analysis(
 
             result["comments"],
 
             result["video_info"]
         )
 
-        save_analysis(
-            connection,
-            df,
-            analysis
+        return analysis_response(
+
+            analysis,
+
+            "Analisis komentar berhasil."
         )
-
-        return jsonify({
-
-            "success": True,
-
-            "message": "Analisis komentar berhasil.",
-
-            "total_fetched": result["total_fetched"],
-
-            "statistics": analysis["statistics"],
-
-            "video_info": analysis["video_info"]
-        })
 
     except ValueError as error:
 
@@ -668,15 +573,9 @@ def analyze():
 
     except HttpError as error:
 
-        if error.resp.status == 403:
-
-            return error_response(
-                "Akses komentar ditolak. Periksa kuota API "
-                "atau pengaturan komentar video."
-            )
-
         return error_response(
-            f"Kesalahan YouTube API (HTTP {error.resp.status})."
+            f"YouTube API gagal (HTTP {error.resp.status}). "
+            "Periksa API Key, kuota, dan akses komentar."
         )
 
     except Exception:
@@ -686,182 +585,6 @@ def analyze():
             500
         )
 
-    finally:
-
-        finish_processing(connection)
-
-
-# ==========================================
-# ANALYSIS RESULTS
-# ==========================================
-
-@app.route("/api/results")
-def results():
-
-    connection = get_connection()
-
-    if not connection:
-        return unauthorized()
-
-    with connection_lock:
-
-        analysis = connection["analysis"]
-
-    if analysis is None:
-
-        return error_response(
-            "Belum ada hasil analisis.",
-            404
-        )
-
-    return jsonify({
-        "success": True,
-        "analysis": analysis
-    })
-
-
-# ==========================================
-# FILTER VALIDATION
-# ==========================================
-
-def get_filter_parameters():
-
-    keyword = request.args.get("keyword", "")[:500]
-
-    search_column = request.args.get(
-        "search_column",
-        "original"
-    )
-
-    sort_by = request.args.get(
-        "sort_by",
-        "Terbaru"
-    )
-
-    allowed_columns = {
-
-        "original",
-
-        "final_text"
-    }
-
-    allowed_sort = {
-
-        "Terbaru",
-
-        "Terlama",
-
-        "Likes Terbanyak",
-
-        "Likes Tersedikit"
-    }
-
-    if search_column not in allowed_columns:
-        raise ValueError("Kolom pencarian tidak valid.")
-
-    if sort_by not in allowed_sort:
-        raise ValueError("Pengurutan data tidak valid.")
-
-    min_likes = max(
-        0,
-        int(request.args.get("min_likes", 0))
-    )
-
-    return {
-
-        "keyword": keyword,
-
-        "search_column": search_column,
-
-        "min_likes": min_likes,
-
-        "sort_by": sort_by
-    }
-
-
-# ==========================================
-# COMMENTS AND DATASET
-# ==========================================
-
-@app.route("/api/comments")
-def comments():
-
-    connection = get_connection()
-
-    if not connection:
-        return unauthorized()
-
-    with connection_lock:
-
-        df = connection["dataset"]
-
-    if df is None:
-
-        return error_response(
-            "Belum ada dataset.",
-            404
-        )
-
-    try:
-
-        filters = get_filter_parameters()
-
-        page = max(
-            1,
-            int(request.args.get("page", 1))
-        )
-
-        per_page = min(
-            100,
-            max(
-                1,
-                int(request.args.get("per_page", 20))
-            )
-        )
-
-    except (ValueError, TypeError):
-
-        return error_response(
-            "Parameter filtering tidak valid."
-        )
-
-    filtered = filter_comments(
-        df,
-        **filters
-    )
-
-    total = len(filtered)
-
-    total_pages = max(
-
-        1,
-
-        (total + per_page - 1) // per_page
-    )
-
-    page = min(page, total_pages)
-
-    start = (page - 1) * per_page
-
-    end = start + per_page
-
-    paginated = filtered.iloc[start:end]
-
-    return jsonify({
-
-        "success": True,
-
-        "comments": dataframe_records(paginated),
-
-        "total": total,
-
-        "page": page,
-
-        "per_page": per_page,
-
-        "total_pages": total_pages
-    })
-
 
 # ==========================================
 # IMPORT CSV
@@ -870,9 +593,8 @@ def comments():
 @app.route("/api/import", methods=["POST"])
 def upload_csv():
 
-    connection = get_connection()
+    if not get_api_key():
 
-    if not connection:
         return unauthorized()
 
     file = request.files.get("file")
@@ -889,28 +611,9 @@ def upload_csv():
             "File harus menggunakan format CSV."
         )
 
-    if not start_processing(connection):
-
-        return error_response(
-            "Analisis lain sedang berjalan.",
-            429
-        )
-
     try:
 
-        imported_comments = import_csv(file)
-
-        if not imported_comments:
-
-            return error_response(
-                "CSV tidak memiliki data komentar."
-            )
-
-        if len(imported_comments) > MAX_COMMENTS:
-
-            return error_response(
-                f"CSV maksimal berisi {MAX_COMMENTS} komentar."
-            )
+        comments = import_csv(file)
 
         video_info = {
 
@@ -920,30 +623,22 @@ def upload_csv():
 
             "views": 0,
 
-            "total_comments": len(imported_comments)
+            "total_comments": len(comments)
         }
 
-        df, analysis = process_analysis(
+        analysis = process_analysis(
 
-            imported_comments,
+            comments,
 
             video_info
         )
 
-        save_analysis(
-            connection,
-            df,
-            analysis
+        return analysis_response(
+
+            analysis,
+
+            "Dataset CSV berhasil diimpor."
         )
-
-        return jsonify({
-
-            "success": True,
-
-            "message": "Dataset CSV berhasil diimpor.",
-
-            "statistics": analysis["statistics"]
-        })
 
     except ValueError as error:
 
@@ -955,70 +650,105 @@ def upload_csv():
             "Gagal membaca atau memproses file CSV."
         )
 
-    finally:
-
-        finish_processing(connection)
-
 
 # ==========================================
 # EXPORT CSV
 # ==========================================
 
-@app.route("/api/export")
+@app.route("/api/export", methods=["POST"])
 def download_csv():
 
-    connection = get_connection()
+    if not get_api_key():
 
-    if not connection:
         return unauthorized()
 
-    with connection_lock:
+    data = request.get_json(silent=True) or {}
 
-        df = connection["dataset"]
-
-    if df is None:
+    if not isinstance(data, dict):
 
         return error_response(
-            "Belum ada dataset untuk diunduh.",
-            404
+            "Format dataset tidak valid."
         )
+
+    rows = data.get("comments", [])
+
+    if not isinstance(rows, list):
+
+        return error_response(
+            "Format dataset tidak valid."
+        )
+
+    if len(rows) > MAX_COMMENTS:
+
+        return error_response(
+            "Dataset melebihi batas komentar."
+        )
+
+    if not rows:
+
+        return error_response(
+            "Tidak ada komentar untuk diunduh."
+        )
+
+    if not all(isinstance(row, dict) for row in rows):
+
+        return error_response(
+            "Format komentar tidak valid."
+        )
+
+    allowed_columns = [
+
+        "original",
+
+        "case_folding",
+
+        "noise_removal",
+
+        "tokenization",
+
+        "normalization",
+
+        "stopword_removal",
+
+        "stemming",
+
+        "final_text",
+
+        "likes",
+
+        "published_at"
+    ]
 
     try:
 
-        filters = get_filter_parameters()
+        df = pd.DataFrame(rows)
 
-    except (ValueError, TypeError):
+        df = df.reindex(columns=allowed_columns)
 
-        return error_response(
-            "Parameter filtering tidak valid."
+        buffer = export_csv(df)
+
+        filename = (
+            "COMA_filtered_comments.csv"
+            if data.get("filtered")
+            else "COMA_comments.csv"
         )
 
-    filtered = filter_comments(
-        df,
-        **filters
-    )
+        return send_file(
 
-    buffer = export_csv(filtered)
+            buffer,
 
-    filename = (
+            mimetype="text/csv",
 
-        "COMA_filtered_comments.csv"
+            as_attachment=True,
 
-        if filters["keyword"] or filters["min_likes"]
+            download_name=filename
+        )
 
-        else "COMA_comments.csv"
-    )
+    except Exception:
 
-    return send_file(
-
-        buffer,
-
-        mimetype="text/csv",
-
-        as_attachment=True,
-
-        download_name=filename
-    )
+        return error_response(
+            "Gagal mengekspor dataset."
+        )
 
 
 # ==========================================
@@ -1036,7 +766,9 @@ def health():
 
         "full_name": "Comment Media Analyzer",
 
-        "version": "1.0.0",
+        "version": "1.1.0",
+
+        "architecture": "stateless",
 
         "environment": (
             "production"
@@ -1065,7 +797,7 @@ def not_found(error):
 def file_too_large(error):
 
     return error_response(
-        "Ukuran file melebihi batas request 10 MB.",
+        "Ukuran request melebihi batas 4 MB.",
         413
     )
 
